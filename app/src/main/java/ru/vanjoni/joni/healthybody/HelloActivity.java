@@ -2,11 +2,6 @@ package ru.vanjoni.joni.healthybody;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 
 public final class HelloActivity extends Screen {
     private static final String FIRST_START = "APP_PREFERENCES_IS_FIRST_START";
@@ -19,24 +14,18 @@ public final class HelloActivity extends Screen {
             return;
         }
         addTitle();
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        TextView welcome = new TextView(this);
-        welcome.setText(R.string.hello);
-        welcome.setTextSize(36);
-        welcome.setGravity(Gravity.CENTER);
-        scroll.addView(welcome);
-        Button next = new Button(this);
-        next.setText(R.string.proceed);
-        next.setOnClickListener(v -> {
+        var content = column();
+        body.addView(scroll(content), -1, -1);
+        var logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.icon);
+        content.addView(logo, -1, dp(200));
+        text(content, "Тренировки с гантелями", 30, NAVY, true);
+        text(content, "Выберите день и следуйте рисункам. После каждого подхода отметьте повторы и отдохните по таймеру.", 18, MUTED, false);
+        text(content, "Прогресс и история остаются на этом устройстве.", 16, MUTED, false);
+        action(content, "Выбрать тренировку", true, v -> {
             prefs.edit().putBoolean(FIRST_START, true).apply();
             showDays();
         });
-        FrameLayout content = new FrameLayout(this);
-        content.addView(scroll);
-        content.addView(next, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        next.post(() -> scroll.setPadding(0, next.getHeight(), 0, next.getHeight()));
-        body.addView(content, -1, -1);
     }
 
     private void showDays() {
