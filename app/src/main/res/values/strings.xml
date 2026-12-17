@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Здоровое тело</string>
+    <string name="hello">Приветствуем, Вас и поздравляем с первым запуском программы \"Здоровое тело\".</string>
+    <string name="proceed">Продолжить</string>
+    <string-array name="days">
+        <item>Понедельник</item>
+        <item>Среда</item>
+        <item>Пятница</item>
+    </string-array>
+    <string name="page">Упражнение %d</string>
+    <string name="exercise">%1$s %2$d подхода по %3$d повторов</string>
+    <string name="privacy">Политика конфиденциальности</string>
+    <string name="website">Открыть на сайте</string>
+    <string name="privacy_url" translatable="false">https://jonimnim.github.io/healthybody-policy/</string>
+    <string name="error">Не удалось открыть тренировку</string>
+    <string name="about">О программе</string>
+    <string name="notice">Программа для занятий с гантелями. Приложение не является медицинским изделием и не предназначено для диагностики, лечения или профилактики заболеваний. По вопросам здоровья и допустимой нагрузки обратитесь к врачу.</string>
+    <style name="BaseAppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#3F51B5</item>
+        <item name="colorPrimaryDark">#303F9F</item>
+        <item name="colorAccent">#3F51B5</item>
+        <item name="android:windowBackground">#FAFAFA</item>
+    </style>
+    <style name="AppTheme" parent="BaseAppTheme"/>
+</resources>
