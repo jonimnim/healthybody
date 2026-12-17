@@ -1,36 +1,36 @@
 [
   {
-    "image_path": "1.png",
+    "image_path": "1.jpg",
     "d_name": "Заход на скамью с гантелями",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "2.png",
+    "image_path": "2.jpg",
     "d_name": "Становая тяга с гантелями",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "3.png",
+    "image_path": "3.jpg",
     "d_name": "Жим гантелей сидя",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "4.png",
+    "image_path": "4.jpg",
     "d_name": "Подъём на носки с гантелями с помощью подставки",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "5.png",
+    "image_path": "5.jpg",
     "d_name": "Шраги с гантелями",
     "number_approaches": "3",
     "number_repetitions": "15"
   },
   {
-    "image_path": "6.png",
+    "image_path": "6.jpg",
     "d_name": "Наклоны в сторону с гантелей",
     "number_approaches": "3",
     "number_repetitions": "15"

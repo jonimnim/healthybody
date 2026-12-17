@@ -1,36 +1,36 @@
 [
   {
-    "image_path": "1.png",
+    "image_path": "1.jpg",
     "d_name": "Выпады с гантелями",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "2.png",
+    "image_path": "2.jpg",
     "d_name": "Жим гантелей лёжа на полу",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "3.png",
+    "image_path": "3.jpg",
     "d_name": "Подтягивания",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "4.png",
+    "image_path": "4.jpg",
     "d_name": "Подъём гантелей на бицепс хватом «молоток»",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "5.png",
+    "image_path": "5.jpg",
     "d_name": "Французский жим лёжа с гантелями",
     "number_approaches": "3",
     "number_repetitions": "12"
   },
   {
-    "image_path": "6.png",
+    "image_path": "6.jpg",
     "d_name": "Подъём ног в положении лёжа",
     "number_approaches": "3",
     "number_repetitions": "25"

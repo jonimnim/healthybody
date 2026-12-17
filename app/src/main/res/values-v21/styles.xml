@@ -1,0 +1,6 @@
+<resources>
+    <style name="AppTheme" parent="BaseAppTheme">
+        <item name="android:statusBarColor">#303F9F</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
+</resources>
