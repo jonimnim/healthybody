@@ -55,8 +55,19 @@ abstract class Screen extends AppCompatActivity {
 
     static final int NAVY = 0xff102d50, BLUE = 0xff1754a5, WHITE = 0xffffffff;
     static final int MUTED = 0xff465e76, ICE = 0xffe6f0fc;
-    final String dayName(int day) { return getResources().getStringArray(R.array.days)[day]; }
+    final String dayName(int day) { return day >= 3 ? Week.NAMES[day - 3] : getResources().getStringArray(R.array.days)[day]; }
     final int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    android.widget.CheckBox check(LinearLayout box, String label, boolean checked) {
+        var option = new android.support.v7.widget.AppCompatCheckBox(this);
+        option.setText(label);
+        option.setTextSize(17);
+        option.setTextColor(NAVY);
+        option.setMinHeight(dp(48));
+        option.setChecked(checked);
+        box.addView(option, -1, -2);
+        return option;
+    }
 
     void title(String name) {
         addTitle();

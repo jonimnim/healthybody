@@ -24,7 +24,18 @@ final class Plan {
 
     final List<Exercise> exercises = new ArrayList<>();
 
-    Plan(AssetManager assets, int day) throws IOException, JSONException {
+    Plan(AssetManager assets) throws IOException, JSONException {
+        for (int day = 0; day < DAYS.length; day++) load(assets, day);
+    }
+
+    Plan(Plan library, Workout w) {
+        for (int i = 0; i < w.ids.length; i++) {
+            Exercise source = library.exercises.get(w.ids[i]);
+            exercises.add(new Exercise(source.name(), source.image(), w.reps[i].length, source.repetitions()));
+        }
+    }
+
+    private void load(AssetManager assets, int day) throws IOException, JSONException {
         String folder = DAYS[day] + "/";
         JSONArray items = new JSONArray(read(assets, folder + "exercises.json"));
         for (int i = 0; i < items.length(); i++) {

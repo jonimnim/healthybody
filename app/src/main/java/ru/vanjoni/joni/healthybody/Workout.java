@@ -4,12 +4,15 @@ final class Workout {
     final int day;
     final int[][] reps;
     final boolean[] skipped;
+    int[] ids;
     int page;
     long restUntil;
     long finished;
 
     Workout(int day, int[] sets) {
         this.day = day;
+        ids = new int[sets.length];
+        for (int i = 0; i < ids.length; i++) ids[i] = day * 6 + i;
         reps = new int[sets.length][];
         skipped = new boolean[sets.length];
         for (int i = 0; i < sets.length; i++) reps[i] = new int[sets[i]];
