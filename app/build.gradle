@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ru.vanjoni.joni.healthybody'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'ru.vanjoni.joni.healthybody'
+        minSdk 9
+        targetSdk 36
+        versionCode providers.gradleProperty('playVersionCode').map { Integer.parseInt(it) }.getOrElse(4)
+        versionName '2.1'
+    }
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir rootProject.file('exercises')
+}
+
+dependencies {
+    implementation 'com.android.support:appcompat-v7:25.3.1'
+}
