@@ -6,7 +6,7 @@ from zipfile import ZipFile
 root = Path(__file__).resolve().parents[1]
 outputs = root / "app/build/outputs"
 files = {name: root / "app/src/main/assets" / name
-         for name in ("privacy.html", "squat.vert", "squat.frag")}
+         for name in ("privacy.html", "coach.glb", "squat.vert", "squat.frag")}
 for day in ("1", "3", "5"):
     folder = root / "exercises" / day
     data = folder / "exercises.json"
