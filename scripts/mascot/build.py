@@ -254,16 +254,26 @@ def emblem(t,a):
     return 32+18*x*r,319+18*y*r,40+7*np.sin(t)-x*r*4+y*r*-5
 add(grid(np.linspace(-1.57,1.57,16),np.linspace(0,2*np.pi,48),emblem),'ce3638',spine)
 
+def grip(x,y,z):
+    # Local +X is the back of the hand. The thumb crosses the curled index finger on -X.
+    palm = ell(x,y,z,4,169,5,15,12,22)
+    palm = smooth(palm,ell(x,y,z,13,160,5,7,13,21),4)
+    for i in range(4):
+        along = -10 + 10*i
+        path = [(14,158),(15,152),(12,146),(5,142),(-3,142),(-10,146),(-12,153)]
+        finger = np.inf
+        for (xa,ya),(xb,yb) in zip(path,path[1:]):
+            finger = smooth(finger,tube(x,y,z,(xa,ya,along),(xb,yb,along),4.8),.9)
+        palm = smooth(palm,finger,2.7)
+    thumb = tube(x,y,z,(-6,170,17),(-15,161,19),6.2)
+    thumb = smooth(thumb,tube(x,y,z,(-15,161,19),(-16,154,9),5.7),2)
+    return smooth(palm,thumb,2.2)
+
+grip_vertices,grip_faces = surface([(-25,25),(133,185),(-20,31)],.85,grip,5700)
 for s,(_,_,_,_,_,hand,*_) in sides.items():
     cx = s*99
-    ball((cx,159,5),(18,20,23),SKIN,hand)
+    add((grip_vertices*[s,1,1]+[cx,0,0],grip_faces),SKIN,hand)
     cord([(cx,155,z) for z in (-36,46)],[7,7],'718097',hand,24)
-    for i in range(4):
-        z = -10+i*10
-        curl = [(cx+s*x,155+y,z) for x,y in [(10,12),(15,6),(15,0),(14,-6),(10,-11),(4,-14),(-3,-14),(-8,-11),(-10,-6),(-10,-4)]]
-        cord(curl,[4.2,5.6,5.7,5.6,5.5,5.4,5.3,5.1,4,0],'faf4f4',hand)
-    cord([(cx+s*x,y,z) for x,y,z in [(-9,169,16),(-15,164,22),(-16,157,24),(-12,151,23),(-6,149,20),(0,149,19)]],
-         [6,7.5,7,7,6,0],SKIN,hand)
     for end in (-1,1):
         for profile,col in [([(24,0),(24,21),(25,25),(28,27),(43,27),(46,25),(47,22),(47,0)],'38465c'),
                             ([(47,20),(48,19),(48,0)],'273549'), ([(48,12),(50,11),(51,0)],'526079'),
@@ -275,32 +285,39 @@ def rotate_between(a,b):
     axis = np.cross(a,b)
     return Rotation.from_quat([*axis,1+np.dot(a,b)])
 
+def squat_chain(depth):
+    # Start at the planted ankle. Each link keeps its bind length as the knees open.
+    thigh,shin,foot,*_ = sides[1]
+    hip0,knee0,ankle = (bones[i][2] for i in (thigh,shin,foot))
+    knee_x = knee0[0]+13*depth
+    def link(rest, lateral, angle):
+        start = np.arctan2(rest[2],rest[1])
+        tilt = start + (np.deg2rad(angle)-start)*depth
+        radius = np.sqrt(rest@rest - lateral*lateral)
+        return np.array([lateral,radius*np.cos(tilt),radius*np.sin(tilt)])
+    knee = ankle + link(knee0-ankle,knee_x-ankle[0],26)
+    hip = knee + link(hip0-knee0,hip0[0]-knee_x,-85)
+    return hip-[hip0[0],0,0],knee
+
 def pose(t):
     # Slower eccentric phase, brief hold, then rise. Both ankles stay in bind space.
     down = fade(t,.23,2.25) - fade(t,2.54,4.35)
     breathing = np.sin(2*np.pi*t/4.8)
-    base = np.array([0,166-67*down,-60*down])
+    base,knee_left = squat_chain(down)
     rotations = [Rotation.identity() for _ in bones]
-    rotations[spine] = Rotation.from_euler('x', 27*down+.9*breathing,degrees=True)
+    rotations[spine] = Rotation.from_euler('x', 21*down + 4*np.sin(np.pi*down) + .9*breathing,degrees=True)
     rotations[head] = Rotation.from_euler('xy',[6*down+breathing, -3*down],degrees=True)
     for s,(thigh,shin,foot,arm,fore,hand,eye,lid) in sides.items():
         hip = base + [31*s,0,0]
         ankle = bones[foot][2]
-        axis = ankle-hip
-        length = np.linalg.norm(axis)
-        axis /= length
-        direction = np.array([s*.35,0,1.])
-        direction -= axis*np.dot(axis,direction)
-        direction /= np.linalg.norm(direction)
+        knee = knee_left*[s,1,1]
         upper = bones[shin][2]-bones[thigh][2]
         lower = ankle-bones[shin][2]
-        a = (upper@upper-lower@lower+length**2)/(2*length)
-        knee = hip+axis*a+direction*np.sqrt(max(0,upper@upper-a*a))
         rotations[thigh] = rotate_between(upper,knee-hip)
         rotations[shin] = rotate_between(lower,ankle-knee)
         rotations[arm] = Rotation.from_euler('xz',[3*down, s*(8*down+.5*breathing)],degrees=True)
         rotations[fore] = Rotation.from_euler('xz',[-4*down-1.6*breathing,s*5*down],degrees=True)
-        rotations[hand] = Rotation.from_euler('y',-s*(13+5*down),degrees=True)
+        rotations[hand] = Rotation.from_euler('yz',[-s*3,s*4*down],degrees=True)
         rotations[eye] = rotations[head]*Rotation.from_euler('xy',[-2*down,2*breathing],degrees=True)
         blink = 1-fade(min(abs(t-.65),abs(t-3.4)),.023,.135)
         rotations[lid] = rotations[head]*Rotation.from_euler('x',127*blink,degrees=True)
@@ -366,6 +383,7 @@ timeline = accessor(times,'SCALAR',bounds=True)
 positions,rotations = map(np.array,zip(*(pose(t) for t in times)))
 assert np.allclose(positions[0],positions[-1]) and np.allclose(rotations[0],rotations[-1])
 assert np.min(np.sum(rotations[1:]*rotations[:-1],axis=2))>0
+knees = []
 for point,frame in zip(positions,rotations):
     joints = [point]
     angles = [Rotation.from_quat(frame[0])]
@@ -374,6 +392,10 @@ for point,frame in zip(positions,rotations):
         angles.append(angles[parent]*Rotation.from_quat(frame[i]))
         if name.startswith('Foot'):
             assert np.linalg.norm(joints[i]-bind)<.001 and angles[i].magnitude()<1e-6
+    knees.append(joints[sides[1][1]][2])
+# A descending hip must not pull the knee back toward the ankle at the bottom.
+assert np.all(np.diff(knees)*np.diff(positions[:,1]) <= 1e-6)
+assert min(positions[:,2]) > -40 and 26 < max(knees) < 33
 clip = dict(name='Dumbbell squat',samplers=[],channels=[])
 for i in range(-1,len(bones)):
     path = 'translation' if i<0 else 'rotation'
