@@ -10,3 +10,5 @@ local.properties
 
 .local-releases/
 *.pepk
+
+__pycache__/
