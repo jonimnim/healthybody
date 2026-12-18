@@ -175,13 +175,13 @@ def motion(i,t,bones,sides,fade,between):
                 pole = [s,-.9,.25]
             elif i==11:
                 # The waistband follows the pelvis and spine with the same weights as its mesh.
-                belt = np.array([44.,11.,19.])
+                belt = np.array([51.,14.,2.])
                 anchor = chest + .7*belt + .3*rot[spine].apply(belt)
-                fingers = np.array([-.72,-.55,.46])
-                outward = np.array([.54,0,.84])
+                fingers = np.array([-.28,-.54,.8])
+                outward = np.array([.945,0,.327])
                 waist_hand = turn('z',.3*roll)*grip(fingers,np.cross(fingers,outward))
                 target = anchor + 10*outward - waist_hand.apply([1,-7,0])
-                pole = [1,0,-.2]
+                pole = [1,0,-.32]
             else:
                 target,pole = np.array([103*s,447,79]),[s,-1,-.55]
                 thumb = [-s,0,0]

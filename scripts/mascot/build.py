@@ -270,6 +270,7 @@ def grip(x,y,z):
     thumb = smooth(thumb,tube(x,y,z,(-15,161,19),(-16,154,9),5.7),2)
     return smooth(palm,thumb,2.2)
 
+before_grips = len(parts)
 props = {}
 def open_hand(x,y,z):
     palm = ell(x,y,z,1,155,5,11,20,20)
@@ -409,7 +410,12 @@ def occlusion(v,n,triangles):
     return 1-.46*occ/48
 
 end = offsets[body_end]
-color[:end] *= occlusion(v[:end],n[:end],triangles[triangles[:,0]<end])[:,None]
+# A closed fist and dumbbell are hidden in open-hand poses. Their baked shadow
+# would leave a dark ring on the exposed wrist.
+arms_end = offsets[before_grips]
+color[:arms_end] *= occlusion(v[:arms_end],n[:arms_end],triangles[triangles[:,0]<arms_end])[:,None]
+grip_faces = triangles[(triangles[:,0]>=arms_end) & (triangles[:,0]<end)] - arms_end
+color[arms_end:end] *= occlusion(v[arms_end:end],n[arms_end:end],grip_faces)[:,None]
 attr = dict(POSITION=accessor(v/1000,'VEC3',bounds=True), NORMAL=accessor(n,'VEC3'),
             COLOR_0=accessor((np.clip(color,0,255)/255)**2.2,'VEC3'),
             JOINTS_0=accessor(j,'VEC4',5121),WEIGHTS_0=accessor(w,'VEC4'))
@@ -468,16 +474,17 @@ def check_wrists(number, frames):
         elif number == 4:
             assert np.all(thumb[:,1] > .95), label
         elif number == 11 and side > 0:
-            # The inner surface of the open palm must stay on the left front of the waistband.
+            # The inner surface of the open palm must stay on the side of the waist.
             torso = Rotation.from_quat(frames[:,spine])
             upper = torso * Rotation.from_quat(frames[:,arm])
             lower = upper * Rotation.from_quat(frames[:,fore])
             elbow = torso.apply(bones[arm][2]-bones[spine][2]) + upper.apply(bones[fore][2]-bones[arm][2])
             contact = elbow + lower.apply(bones[hand][2]-bones[fore][2]) + world.apply([-10,-7,0])
-            belt = .7*np.array([44,11,19]) + .3*torso.apply([44,11,19])
+            belt = .7*np.array([51,14,2]) + .3*torso.apply([51,14,2])
             assert np.max(np.linalg.norm(contact-belt,axis=1)) < 2, label
-            assert np.all(elbow[:,0] > contact[:,0]+25), label
-            assert np.all(palm[:,2] < -.75) and np.all(thumb[:,1] > .6), label
+            assert np.all(np.abs(contact[:,2]) < 5), label
+            assert np.all(elbow[:,0] > contact[:,0]+18), label
+            assert np.all(palm[:,0] < -.9) and np.all(thumb[:,1] > .6), label
         elif number in (5,17) or (number == 2 and side > 0):
             assert np.all(palm[:,1] < -.7), label
         else:
