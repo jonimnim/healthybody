@@ -19,6 +19,7 @@ import java.util.Locale;
 
 public final class ExercisesActivity extends Screen {
     private Plan plan;
+    private Coach coach;
     private Workout workout;
     private ViewPager pager;
     private final Runnable tick = this::refreshTimer;
@@ -27,13 +28,14 @@ public final class ExercisesActivity extends Screen {
         super.onCreate(state);
         int day = getIntent().getIntExtra("day", 0);
         try {
-            plan = new Plan(getAssets(), day);
-            workout = journal.active(day, plan);
+            workout = journal.active(day);
+            plan = new Plan(new Plan(getAssets()), workout);
         } catch (IOException | JSONException e) {
             Toast.makeText(this, R.string.error, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        coach = new Coach(this);
         title(dayName(day));
         pager = new ViewPager(this);
         body.addView(pager, -1, -1);
@@ -43,21 +45,36 @@ public final class ExercisesActivity extends Screen {
             @Override public void onPageSelected(int position) {
                 workout.page = position;
                 journal.save(workout);
+                announce();
             }
         });
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (pager != null) refreshTimer();
+        if (pager != null) {
+            if (workout.restUntil == 0 || workout.remaining(System.currentTimeMillis()) > 0) announce();
+            refreshTimer();
+        }
     }
 
     @Override protected void onPause() {
         body.removeCallbacks(tick);
+        if (coach != null) coach.close();
         super.onPause();
     }
 
     @Override public boolean onCreateOptionsMenu(Menu menu) {
+        var prefs = getSharedPreferences("workouts", 0);
+        menu.add("Голосовые подсказки").setCheckable(true).setChecked(prefs.getBoolean("voice", false))
+                .setOnMenuItemClickListener(item -> {
+                    boolean enabled = !item.isChecked();
+                    prefs.edit().putBoolean("voice", enabled).apply();
+                    item.setChecked(enabled);
+                    if (enabled) announce();
+                    else coach.close();
+                    return true;
+                });
         menu.add("Длительность отдыха").setOnMenuItemClickListener(item -> {
             duration();
             return true;
@@ -73,6 +90,16 @@ public final class ExercisesActivity extends Screen {
             return true;
         });
         return true;
+    }
+
+    private void announce() {
+        int i = workout.page;
+        int left = workout.remaining(System.currentTimeMillis());
+        if (left > 0) coach.say("Отдых. Осталось секунд: " + left);
+        else if (workout.next() < 0) coach.say("Все упражнения пройдены. Сохраните тренировку.");
+        else if (workout.done(i)) coach.say("Дальше. " + plan.exercises.get(workout.next()).name());
+        else coach.say(plan.exercises.get(i).name() + ". Подход " + (workout.count(i) + 1)
+                + ". Повторов: " + plan.exercises.get(i).repetitions());
     }
 
     private void duration() {
@@ -115,6 +142,7 @@ public final class ExercisesActivity extends Screen {
 
     private void update() {
         journal.save(workout);
+        announce();
         for (int i = 0; i < pager.getChildCount(); i++) {
             ScrollView scroll = (ScrollView) pager.getChildAt(i);
             render((LinearLayout) scroll.getChildAt(0), (Integer) scroll.getTag());
@@ -136,6 +164,24 @@ public final class ExercisesActivity extends Screen {
                     startActivity(new Intent(this, HistoryActivity.class).putExtra("entry", workout.finished));
                     finish();
                 }).show();
+    }
+
+    private void demonstrate(int id, String name) {
+        LinearLayout content = column();
+        ExerciseView demo = new ExerciseView(this, id, name);
+        content.addView(demo, -1, Math.min(dp(330), getResources().getDisplayMetrics().heightPixels / 2));
+        LinearLayout angles = new LinearLayout(this);
+        content.addView(angles, -1, -2);
+        action(angles, "Исходный вид", false, v -> demo.performClick());
+        action(angles, "Сбоку", false, v -> demo.angle(90));
+        action(content, "Пауза", true, v ->
+                ((TextView) v).setText(demo.togglePause() ? "Продолжить" : "Пауза"));
+        check(content, "Вдвое медленнее", false).setOnCheckedChangeListener((v, checked) -> demo.slow(checked));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name)
+                .setView(scroll(content)).setPositiveButton("К тренировке", null).show();
+        if (android.os.Build.VERSION.SDK_INT < 26)
+            dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        dialog.setOnDismissListener(d -> demo.onPause());
     }
 
     private void render(LinearLayout box, int i) {
@@ -186,6 +232,8 @@ public final class ExercisesActivity extends Screen {
         } else if (workout.next() >= 0) {
             action(box, "Дальше", true, v -> advance());
         }
+        if (((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE))
+                .getDeviceConfigurationInfo().reqGlEsVersion >= 0x20000) action(box, "Показать движение", false, v -> demonstrate(workout.ids[i], exercise.name()));
         if (workout.total() > 0)
             action(box, "Завершить тренировку", workout.next() < 0, v -> complete());
         if (workout.count(i) < exercise.sets()) {

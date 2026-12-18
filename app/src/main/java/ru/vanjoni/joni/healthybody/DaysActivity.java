@@ -29,10 +29,14 @@ public final class DaysActivity extends Screen {
                 dp(180) + 145 * getResources().getDisplayMetrics().scaledDensity;
         text(list, "Тренировки", stacked ? 24 : 30, NAVY, true);
         try {
-            for (int i = 0; i < Plan.DAYS.length; i++) {
+            Plan library = new Plan(getAssets());
+            int mask = getSharedPreferences("workouts", 0).getInt("week", 0);
+            for (int i = 0; i < 10; i++) {
+                boolean scheduled = i < 3 ? mask == 0 : (mask & (1 << (i - 3))) != 0;
+                if (!scheduled && !journal.started(i)) continue;
                 int day = i;
-                Plan plan = new Plan(getAssets(), day);
-                Workout w = journal.active(day, plan);
+                Workout w = journal.active(day);
+                Plan plan = new Plan(library, w);
                 LinearLayout row = new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setFocusable(true);
@@ -44,10 +48,10 @@ public final class DaysActivity extends Screen {
                 row.addView(image, stacked ? -1 : width, dp(stacked ? 132 : 100));
                 LinearLayout label = column();
                 label.setPadding(stacked ? 0 : dp(14), 0, 0, 0);
-                text(label, dayName(day), 20, NAVY, true);
+                text(label, dayName(day) + (scheduled ? "" : " · ранее"), 20, NAVY, true);
                 int target = 0;
                 for (Plan.Exercise exercise : plan.exercises) target += exercise.sets();
-                text(label, w.total() == 0 ? plan.exercises.size() + " упражнений" :
+                text(label, w.total() == 0 ? "Упражнений: " + plan.exercises.size() :
                         "Подходы " + w.total() + " из " + target, 15, MUTED, false);
                 text(label, w.hasProgress() ?
                         "Продолжить  →" : "Начать  →", 16, BLUE, true);
@@ -63,7 +67,9 @@ public final class DaysActivity extends Screen {
         } catch (IOException | JSONException e) {
             Toast.makeText(this, R.string.error, Toast.LENGTH_LONG).show();
         }
-        action(list, "История тренировок", false, v ->
+        action(list, "Мой план", true, v -> startActivity(new Intent(this, PlanActivity.class)));
+        action(list, "Напоминания", false, v -> startActivity(new Intent(this, ReminderActivity.class)));
+        action(list, "История и статистика", false, v ->
                 startActivity(new Intent(this, HistoryActivity.class)));
     }
 

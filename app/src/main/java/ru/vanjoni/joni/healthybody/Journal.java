@@ -24,12 +24,17 @@ final class Journal {
         data.edit().putInt("duration", seconds).apply();
     }
 
-    Workout active(int day, Plan plan) throws JSONException {
+    boolean started(int day) { return data.contains("day" + day); }
+
+    Workout active(int day) throws JSONException {
         String saved = data.getString("day" + day, null);
         if (saved != null) return decode(saved);
-        int[] sets = new int[plan.exercises.size()];
-        for (int i = 0; i < sets.length; i++) sets[i] = plan.exercises.get(i).sets();
-        return new Workout(day, sets);
+        if (day >= 3) {
+            String template = data.getString("plan" + day, null);
+            if (template == null) throw new JSONException("Missing template");
+            return decode(template);
+        }
+        return new Workout(day, new int[]{3, 3, 3, 3, 3, 3});
     }
 
     List<Long> history() {
@@ -66,13 +71,13 @@ final class Journal {
         data.edit().remove(active).putString(key(w), encode(w)).apply();
     }
 
-    private static String encode(Workout w) {
+    static String encode(Workout w) {
         try {
             JSONArray exercises = new JSONArray();
             for (int i = 0; i < w.reps.length; i++) {
                 JSONArray sets = new JSONArray();
                 for (int value : w.reps[i]) sets.put(value);
-                exercises.put(new JSONObject().put("sets", sets).put("skipped", w.skipped[i]));
+                exercises.put(new JSONObject().put("id", w.ids[i]).put("sets", sets).put("skipped", w.skipped[i]));
             }
             return new JSONObject().put("day", w.day).put("page", w.page)
                     .put("rest", w.restUntil).put("finished", w.finished)
@@ -82,7 +87,7 @@ final class Journal {
         }
     }
 
-    private static Workout decode(String value) throws JSONException {
+    static Workout decode(String value) throws JSONException {
         JSONObject data = new JSONObject(value);
         JSONArray exercises = data.getJSONArray("exercises");
         int[] sizes = new int[exercises.length()];
@@ -94,6 +99,7 @@ final class Journal {
         w.finished = data.getLong("finished");
         for (int i = 0; i < sizes.length; i++) {
             JSONObject item = exercises.getJSONObject(i);
+            w.ids[i] = item.optInt("id", w.ids[i]);
             w.skipped[i] = item.getBoolean("skipped");
             for (int j = 0; j < sizes[i]; j++) w.reps[i][j] = item.getJSONArray("sets").getInt(j);
         }
