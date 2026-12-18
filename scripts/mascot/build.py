@@ -467,6 +467,17 @@ def check_wrists(number, frames):
             assert np.all(side*thumb[:,0] > .95), label
         elif number == 4:
             assert np.all(thumb[:,1] > .95), label
+        elif number == 11 and side > 0:
+            # The inner surface of the open palm must stay on the left front of the waistband.
+            torso = Rotation.from_quat(frames[:,spine])
+            upper = torso * Rotation.from_quat(frames[:,arm])
+            lower = upper * Rotation.from_quat(frames[:,fore])
+            elbow = torso.apply(bones[arm][2]-bones[spine][2]) + upper.apply(bones[fore][2]-bones[arm][2])
+            contact = elbow + lower.apply(bones[hand][2]-bones[fore][2]) + world.apply([-10,-7,0])
+            belt = .7*np.array([44,11,19]) + .3*torso.apply([44,11,19])
+            assert np.max(np.linalg.norm(contact-belt,axis=1)) < 2, label
+            assert np.all(elbow[:,0] > contact[:,0]+25), label
+            assert np.all(palm[:,2] < -.75) and np.all(thumb[:,1] > .6), label
         elif number in (5,17) or (number == 2 and side > 0):
             assert np.all(palm[:,1] < -.7), label
         else:
