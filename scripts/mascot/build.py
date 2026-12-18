@@ -1,7 +1,8 @@
-"""Build the rigged mascot and squat clip. Units here are millimetres, Y up, +Z forward."""
+"""Build the rigged mascot and workout clips. Units here are millimetres, Y up, +Z forward."""
 from pathlib import Path
 import json
 import struct
+from motions import CLIPS, motion
 import numpy as np
 from scipy.spatial.transform import Rotation
 from skimage.measure import marching_cubes
@@ -269,16 +270,64 @@ def grip(x,y,z):
     thumb = smooth(thumb,tube(x,y,z,(-15,161,19),(-16,154,9),5.7),2)
     return smooth(palm,thumb,2.2)
 
+props = {}
+def open_hand(x,y,z):
+    palm = ell(x,y,z,1,155,5,11,20,20)
+    for i,length in enumerate((26,31,34,30)):
+        along = -9+9*i
+        finger = tube(x,y,z,(0,147,along),(-2,147-length,along),4.35)
+        palm = smooth(palm,finger,3)
+    thumb = tube(x,y,z,(-3,160,20),(-8,141,29),5.6)
+    return smooth(palm,thumb,4)
+
+open_vertices,open_faces = surface([(-18,17),(103,181),(-19,39)],1,open_hand,3100)
+
 grip_vertices,grip_faces = surface([(-25,25),(133,185),(-20,31)],.85,grip,5700)
 for s,(_,_,_,_,_,hand,*_) in sides.items():
     cx = s*99
-    add((grip_vertices*[s,1,1]+[cx,0,0],grip_faces),SKIN,hand)
+    key = "R" if s<0 else "L"
+    props['grip'+key] = joint("Grip."+key,hand,cx,162,5)
+    add((grip_vertices*[s,1,1]+[cx,0,0],grip_faces),SKIN,props['grip'+key])
+    props[key] = hand = joint("Dumbbell."+key,hand,cx,162,5)
     cord([(cx,155,z) for z in (-36,46)],[7,7],'718097',hand,24)
     for end in (-1,1):
         for profile,col in [([(24,0),(24,21),(25,25),(28,27),(43,27),(46,25),(47,22),(47,0)],'38465c'),
                             ([(47,20),(48,19),(48,0)],'273549'), ([(48,12),(50,11),(51,0)],'526079'),
                             ([(29,27),(30,27.3),(31,27)],'202e43')]:
             cord([(cx,155,5+end*t) for t,_ in profile],[r for _,r in profile],col,hand,36)
+
+body_end = len(parts)
+def box(bone, center, size, color, radius=4):
+    half = np.array(size)*.5
+    def field(x,y,z):
+        d = [abs(c)-h+radius for c,h in zip((x,y,z),half)]
+        return np.sqrt(sum(np.maximum(q,0)**2 for q in d))-radius
+    v,f = surface([(-h-5,h+5) for h in half],2,field,530)
+    add((v+center,f),color,bone)
+
+for s,key in [(-1,'R'),(1,'L')]:
+    props['palm'+key] = joint("Palm."+key,sides[s][5],99*s,162,5)
+    add((open_vertices*[s,1,1]+[99*s,0,0],open_faces),SKIN,props['palm'+key])
+
+for key,name in zip('BSPCT',('Bench','Seat','Step','Calf block','Bar')):
+    props[key] = joint(name,-1,0,0,0)
+for key,length,center in [('B',340,-116),('S',100,0)]:
+    bone = props[key]
+    height = 88 if key=='B' else 74
+    box(bone,[0,height-11,center],[119,22,length],'2d4463',8)
+    box(bone,[0,height-25,center],[87,10,length-14],'182d46')
+    for s in (-1,1):
+        z = center+s*(length/2-22)
+        box(bone,[0,(height-24)/2,z],[21,height-28,18],'78899d')
+        box(bone,[0,6,z],[135,12,23],'364963')
+        for x in (-58,58):
+            box(bone,[x,6,z],[20,12,25],'233148')
+for key,h,z,length in [('P',60,52,109),('C',25,45,46)]:
+    box(props[key],[0,h/2,z],[196,h,length],'405573',6)
+    box(props[key],[0,h-4,z],[193,8,length-3],'243752',3)
+cord([(-218,453,83),(218,453,83)],[7,7],'a1aec1',props['T'],24)
+for s in (-1,1):
+    cord([(s*x,453,83) for x in (74,138)],[8,8],'364963',props['T'],24)
 
 def rotate_between(a,b):
     a,b = a/np.linalg.norm(a),b/np.linalg.norm(b)
@@ -326,7 +375,7 @@ def pose(t):
 
 binary = bytearray()
 doc = dict(asset=dict(version='2.0',generator='Healthy Body'),bufferViews=[],accessors=[],nodes=[],
-           scenes=[dict(nodes=[0,len(bones)])],scene=0)
+           scenes=[dict(nodes=[len(bones)+1,len(bones)])],scene=0)
 def accessor(data,kind,component=5126,bounds=False):
     data = np.ascontiguousarray(data,dtype={5126:'<f4',5123:'<u2',5121:'u1'}[component])
     assert np.isfinite(data).all()
@@ -359,7 +408,8 @@ def occlusion(v,n,triangles):
         occ[idx] += np.exp(-np.linalg.norm(hit-start[idx],axis=1)/22)
     return 1-.46*occ/48
 
-color *= occlusion(v,n,triangles)[:,None]
+end = offsets[body_end]
+color[:end] *= occlusion(v[:end],n[:end],triangles[triangles[:,0]<end])[:,None]
 attr = dict(POSITION=accessor(v/1000,'VEC3',bounds=True), NORMAL=accessor(n,'VEC3'),
             COLOR_0=accessor((np.clip(color,0,255)/255)**2.2,'VEC3'),
             JOINTS_0=accessor(j,'VEC4',5121),WEIGHTS_0=accessor(w,'VEC4'))
@@ -376,8 +426,9 @@ for i,(name,parent,point) in enumerate(bones):
     matrix = np.eye(4)
     matrix[3,:3] = -point/1000
     inverse.append(matrix.ravel())
-doc['skins'] = [dict(joints=list(range(len(bones))),skeleton=0,inverseBindMatrices=accessor(inverse,'MAT4'))]
+doc['skins'] = [dict(joints=list(range(len(bones))),skeleton=len(bones)+1,inverseBindMatrices=accessor(inverse,'MAT4'))]
 doc['nodes'].append(dict(name='Mascot',mesh=0,skin=0))
+doc['nodes'].append(dict(name='World',children=[i for i,(_,p,_) in enumerate(bones) if p<0]))
 times = np.linspace(0,4.8,145)
 timeline = accessor(times,'SCALAR',bounds=True)
 positions,rotations = map(np.array,zip(*(pose(t) for t in times)))
@@ -388,6 +439,7 @@ for point,frame in zip(positions,rotations):
     joints = [point]
     angles = [Rotation.from_quat(frame[0])]
     for i,(name,parent,bind) in enumerate(bones[1:],1):
+        if parent<0: continue
         joints.append(joints[parent]+angles[parent].apply(bind-bones[parent][2]))
         angles.append(angles[parent]*Rotation.from_quat(frame[i]))
         if name.startswith('Foot'):
@@ -396,13 +448,41 @@ for point,frame in zip(positions,rotations):
 # A descending hip must not pull the knee back toward the ankle at the bottom.
 assert np.all(np.diff(knees)*np.diff(positions[:,1]) <= 1e-6)
 assert min(positions[:,2]) > -40 and 26 < max(knees) < 33
-clip = dict(name='Dumbbell squat',samplers=[],channels=[])
-for i in range(-1,len(bones)):
-    path = 'translation' if i<0 else 'rotation'
-    track = accessor(positions/1000,'VEC3') if i<0 else accessor(rotations[:,i],'VEC4')
-    clip['samplers'].append(dict(input=timeline,output=track,interpolation='LINEAR'))
-    clip['channels'].append(dict(sampler=i+1,target=dict(node=max(i,0),path=path)))
-doc['animations'] = [clip]
+doc['animations'] = []
+for number,(name,yaw,pitch,y,z,half,visible) in enumerate(CLIPS):
+    if number:
+        samples = (motion(number,t,bones,sides,fade,rotate_between) for t in times)
+        positions,rotations,lifts,hands = map(np.array,zip(*samples))
+    else:
+        lifts = np.zeros(len(times))
+    for k in range(1,len(times)):
+        dots = (rotations[k]*rotations[k-1]).sum(1)
+        rotations[k,dots<0] *= -1
+    assert np.allclose(positions[0],positions[-1]) and np.allclose(rotations[0],rotations[-1]), name
+    assert np.min(np.sum(rotations[1:]*rotations[:-1],axis=2))>.85,name
+    clip = dict(name=name,samplers=[],channels=[],extras=dict(yaw=yaw,pitch=pitch,y=y,z=z,half=half))
+    def channel(node,path,values):
+        output = accessor(values,'VEC4' if path=='rotation' else 'VEC3')
+        clip['channels'].append(dict(sampler=len(clip['samplers']),target=dict(node=node,path=path)))
+        clip['samplers'].append(dict(input=timeline,output=output,interpolation='LINEAR'))
+    channel(root,'translation',positions/1000)
+    for i in range(19):
+        channel(i,'rotation',rotations[:,i])
+    for s,(_,_,_,arm,*_) in sides.items():
+        shift = np.tile(bones[arm][2]-bones[spine][2],(len(times),1))
+        shift[:,1] += lifts
+        channel(arm,'translation',shift/1000)
+    visible = set(visible)
+    for side in 'RL':
+        palm = number in (5,17) or (number in (2,11) and side=='L')
+        visible.add(('palm' if palm else 'grip')+side)
+    for key,index in props.items():
+        channel(index,'scale',np.full((len(times),3),float(key in visible)))
+    if number==4:
+        # Both palms support the top plate of one upright dumbbell.
+        channel(props['R'],'translation',hands/1000)
+    channel(props['B'],'translation',np.tile([.022,0,.129] if number==2 else [0,0,0],(len(times),1)))
+    doc['animations'].append(clip)
 doc['buffers'] = [dict(byteLength=len(binary))]
 header = json.dumps(doc,separators=(',',':')).encode()
 header += b' '*(-len(header)%4)

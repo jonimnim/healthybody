@@ -5,20 +5,20 @@ import android.opengl.GLSurfaceView;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 
-final class SquatView extends GLSurfaceView {
-    private final SquatRenderer scene;
+final class ExerciseView extends GLSurfaceView {
+    private final ExerciseRenderer scene;
     private float startX, startY, startAngle;
     private final int slop;
     private boolean rotating;
 
-    SquatView(Context context) {
+    ExerciseView(Context context, int id, String name) {
         super(context);
         setEGLContextClientVersion(2);
         setEGLConfigChooser(8, 8, 8, 0, 16, 0);
-        scene = new SquatRenderer(context.getAssets());
+        scene = new ExerciseRenderer(context.getAssets(), id);
         setRenderer(scene);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        setContentDescription("Приседание с гантелями. Проведите по горизонтали для поворота.");
+        setContentDescription(name + ". Проведите по горизонтали для поворота.");
     }
 
     boolean togglePause() {
@@ -37,7 +37,7 @@ final class SquatView extends GLSurfaceView {
 
     @Override public boolean performClick() {
         super.performClick();
-        angle(14);
+        angle(scene.defaultAngle);
         return true;
     }
 

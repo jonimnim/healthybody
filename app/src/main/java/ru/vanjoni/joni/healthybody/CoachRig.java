@@ -17,14 +17,15 @@ final class CoachRig {
     private final ByteBuffer data;
     private final JSONArray views, accessors;
     private final int[] attributes = new int[5];
-    private final int indices, count, frames, translation, joints;
-    private final int[] rotations, parents;
+    private final int indices, count, frames, joints;
+    private final int[] rotations, parents, translations;
+    private final boolean[] hidden;
     private final float[] bind, inverse, world, local = new float[16], quaternion = new float[4];
     final float[] palette;
-    final float duration;
+    final float duration, yaw, pitch, y, z, half;
     private final int[] buffers = new int[2];
 
-    CoachRig(AssetManager assets) throws IOException, JSONException {
+    CoachRig(AssetManager assets, int exercise) throws IOException, JSONException {
         try (InputStream input = assets.open("coach.glb")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] chunk = new byte[16384];
@@ -49,10 +50,12 @@ final class CoachRig {
         indices = offset(index);
         JSONObject skin = doc.getJSONArray("skins").getJSONObject(0);
         joints = skin.getJSONArray("joints").length();
-        if (joints > 24) throw new IOException("Bone palette overflow");
+        if (joints > 30) throw new IOException("Bone palette overflow");
         rotations = new int[joints];
         parents = new int[joints];
-        parents[0] = -1;
+        java.util.Arrays.fill(parents, -1);
+        translations = new int[joints];
+        hidden = new boolean[joints];
         bind = new float[joints*3];
         palette = new float[joints*16];
         world = new float[palette.length];
@@ -67,13 +70,32 @@ final class CoachRig {
                 for (int j=0; j<children.length(); j++) parents[children.getInt(j)] = i;
             for (int k=0; k<3; k++) bind[3*i+k] = (float) node.getJSONArray("translation").getDouble(k);
         }
-        JSONArray samplers = doc.getJSONArray("animations").getJSONObject(0).getJSONArray("samplers");
+        JSONObject clip = doc.getJSONArray("animations").getJSONObject(exercise);
+        JSONObject camera = clip.getJSONObject("extras");
+        yaw = camera.getInt("yaw");
+        pitch = camera.getInt("pitch");
+        y = camera.getInt("y") / 1000f;
+        z = camera.getInt("z") / 1000f;
+        half = camera.getInt("half") / 1000f;
+        JSONArray samplers = clip.getJSONArray("samplers");
+        JSONArray channels = clip.getJSONArray("channels");
+        for (int i=0; i<channels.length(); i++) {
+            JSONObject channel = channels.getJSONObject(i);
+            JSONObject target = channel.getJSONObject("target");
+            int node = target.getInt("node");
+            int address = offset(samplers.getJSONObject(channel.getInt("sampler")).getInt("output"));
+            switch (target.getString("path")) {
+                case "translation": translations[node] = address; break;
+                case "rotation": rotations[node] = address; break;
+                // Equipment visibility is constant throughout each clip.
+                case "scale": hidden[node] = data.getFloat(address) == 0; break;
+            }
+        }
         JSONObject root = samplers.getJSONObject(0);
-        translation = offset(root.getInt("output"));
         JSONObject timeline = accessors.getJSONObject(root.getInt("input"));
         frames = timeline.getInt("count");
         duration = (float) timeline.getJSONArray("max").getDouble(0);
-        for (int i=0; i<joints; i++) rotations[i] = offset(samplers.getJSONObject(i+1).getInt("output"));
+
     }
 
     private int offset(int accessor) throws JSONException {
@@ -113,22 +135,31 @@ final class CoachRig {
         float fraction = frame-k;
         for (int i=0; i<joints; i++) {
             int m = i*16;
-            float norm = 0;
-            for (int j=0; j<4; j++) {
-                float q = sample(rotations[i]+k*16+j*4,16,fraction);
-                quaternion[j] = q;
-                norm += q*q;
+            if (hidden[i]) continue;
+            if (rotations[i] == 0) {
+                Matrix.setIdentityM(local, 0);
+            } else {
+                rotation(rotations[i]+k*16, fraction);
             }
-            float x=quaternion[0], y=quaternion[1], z=quaternion[2], w=quaternion[3], s=2/norm;
-            local[0]=1-s*(y*y+z*z); local[1]=s*(x*y+z*w); local[2]=s*(x*z-y*w);
-            local[4]=s*(x*y-z*w); local[5]=1-s*(x*x+z*z); local[6]=s*(y*z+x*w);
-            local[8]=s*(x*z+y*w); local[9]=s*(y*z-x*w); local[10]=1-s*(x*x+y*y);
-            local[15]=1;
-            for (int j=0; j<3; j++) local[12+j] = i==0 ?
-                    sample(translation+12*k+4*j,12,fraction) : bind[i*3+j];
+            for (int j=0; j<3; j++) local[12+j] = translations[i]!=0 ?
+                    sample(translations[i]+12*k+4*j,12,fraction) : bind[i*3+j];
             if (parents[i]<0) System.arraycopy(local,0,world,m,16);
             else Matrix.multiplyMM(world,m,world,parents[i]*16,local,0);
             Matrix.multiplyMM(palette,m,world,m,inverse,m);
         }
+    }
+
+    private void rotation(int address, float fraction) {
+        float norm = 0;
+        for (int j=0; j<4; j++) {
+            float q = sample(address+j*4,16,fraction);
+            quaternion[j] = q;
+            norm += q*q;
+        }
+        float x=quaternion[0], y=quaternion[1], z=quaternion[2], w=quaternion[3], s=2/norm;
+        local[0]=1-s*(y*y+z*z); local[1]=s*(x*y+z*w); local[2]=s*(x*z-y*w);
+        local[4]=s*(x*y-z*w); local[5]=1-s*(x*x+z*z); local[6]=s*(y*z+x*w);
+        local[8]=s*(x*z+y*w); local[9]=s*(y*z-x*w); local[10]=1-s*(x*x+y*y);
+        local[15]=1;
     }
 }

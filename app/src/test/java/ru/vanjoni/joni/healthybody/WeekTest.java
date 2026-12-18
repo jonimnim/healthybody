@@ -19,6 +19,7 @@ public class WeekTest {
                 }
         assertFalse(Week.available(0).contains(14));
         assertFalse(Week.available(0).contains(1));
+        assertFalse(Week.available(0).contains(16));
         assertFalse(Week.available(0).contains(9));
     }
 

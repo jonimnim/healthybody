@@ -1,6 +1,6 @@
 attribute vec3 position, direction, albedo;
 attribute vec4 joints, weights;
-uniform mat4 camera, bones[24];
+uniform mat4 camera, bones[30];
 uniform bool ground;
 varying mediump vec3 world, n, color, rest, head;
 void main() {
@@ -9,7 +9,11 @@ void main() {
     color = albedo;
     world = position;
     n = direction;
-    if (!ground) {
+    if (ground) {
+        n = (bones[5]*vec4(-.049,0.,.012,1.)).xyz;
+        color = (bones[13]*vec4(.049,0.,.012,1.)).xyz;
+        rest = (bones[0]*vec4(0.,.166,0.,1.)).xyz;
+    } else {
         mat4 skin = bones[int(joints.x)]*weights.x + bones[int(joints.y)]*weights.y
                   + bones[int(joints.z)]*weights.z + bones[int(joints.w)]*weights.w;
         world = (skin * vec4(position,1.)).xyz;

@@ -166,22 +166,22 @@ public final class ExercisesActivity extends Screen {
                 }).show();
     }
 
-    private void demonstrate() {
+    private void demonstrate(int id, String name) {
         LinearLayout content = column();
-        SquatView squat = new SquatView(this);
-        content.addView(squat, -1, Math.min(dp(330), getResources().getDisplayMetrics().heightPixels / 2));
+        ExerciseView demo = new ExerciseView(this, id, name);
+        content.addView(demo, -1, Math.min(dp(330), getResources().getDisplayMetrics().heightPixels / 2));
         LinearLayout angles = new LinearLayout(this);
         content.addView(angles, -1, -2);
-        action(angles, "Как на рисунке", false, v -> squat.angle(14));
-        action(angles, "Сбоку", false, v -> squat.angle(90));
+        action(angles, "Исходный вид", false, v -> demo.performClick());
+        action(angles, "Сбоку", false, v -> demo.angle(90));
         action(content, "Пауза", true, v ->
-                ((TextView) v).setText(squat.togglePause() ? "Продолжить" : "Пауза"));
-        check(content, "Вдвое медленнее", false).setOnCheckedChangeListener((v, checked) -> squat.slow(checked));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Приседания с гантелями")
+                ((TextView) v).setText(demo.togglePause() ? "Продолжить" : "Пауза"));
+        check(content, "Вдвое медленнее", false).setOnCheckedChangeListener((v, checked) -> demo.slow(checked));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name)
                 .setView(scroll(content)).setPositiveButton("К тренировке", null).show();
         if (android.os.Build.VERSION.SDK_INT < 26)
             dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        dialog.setOnDismissListener(d -> squat.onPause());
+        dialog.setOnDismissListener(d -> demo.onPause());
     }
 
     private void render(LinearLayout box, int i) {
@@ -232,8 +232,8 @@ public final class ExercisesActivity extends Screen {
         } else if (workout.next() >= 0) {
             action(box, "Дальше", true, v -> advance());
         }
-        if (workout.ids[i] == 0 && ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE))
-                .getDeviceConfigurationInfo().reqGlEsVersion >= 0x20000) action(box, "Показать движение", false, v -> demonstrate());
+        if (((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE))
+                .getDeviceConfigurationInfo().reqGlEsVersion >= 0x20000) action(box, "Показать движение", false, v -> demonstrate(workout.ids[i], exercise.name()));
         if (workout.total() > 0)
             action(box, "Завершить тренировку", workout.next() < 0, v -> complete());
         if (workout.count(i) < exercise.sets()) {

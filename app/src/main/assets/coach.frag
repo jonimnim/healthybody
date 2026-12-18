@@ -11,8 +11,10 @@ float shadow(vec2 distance, vec2 extent) {
 void main() {
     if (ground) {
         vec2 p = world.xz;
-        float contact = shadow(vec2(abs(p.x)-.052, p.y-.012),vec2(.033,.046));
-        float shade = shadow(p-vec2(.067,-.024),vec2(.155,.071));
+        float contact = shadow(p-n.xz,vec2(.033,.046))*(1.-smoothstep(.0,.06,n.y))
+                      + shadow(p-color.xz,vec2(.033,.046))*(1.-smoothstep(.0,.06,color.y));
+        float shade = shadow(p-rest.xz-vec2(.04,-.024),vec2(.155,.085));
+        shade += shadow(p-head.xz,vec2(.09,.12))*(1.-smoothstep(.065,.19,head.y));
         vec3 floorColor = vec3(.64,.77,.91) - .16 * shade - .44 * contact;
         gl_FragColor = vec4(mix(floorColor, vec3(.54,.68,.82),smoothstep(.055,.75,length(p))),1.);
         return;

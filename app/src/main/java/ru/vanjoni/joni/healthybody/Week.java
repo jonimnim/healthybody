@@ -10,7 +10,7 @@ final class Week {
     static final int BENCH = 1, BAR = 2, STEP = 4;
     // IDs follow the original asset order, six exercises per file.
     private static final int[] EQUIPMENT = {0, BENCH, BENCH, 0, BENCH, 0,
-            BENCH, 0, BENCH, STEP, 0, 0, 0, 0, BAR, 0, 0, 0};
+            BENCH, 0, BENCH, STEP, 0, 0, 0, 0, BAR, 0, BENCH, 0};
     private static final int[][] ORDER = {
             {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17},
             {1, 2, 3, 4, 8, 10, 13, 14, 15, 16, 0, 5, 6, 7, 9, 11, 12, 17},
