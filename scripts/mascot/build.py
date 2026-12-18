@@ -448,6 +448,30 @@ for point,frame in zip(positions,rotations):
 # A descending hip must not pull the knee back toward the ankle at the bottom.
 assert np.all(np.diff(knees)*np.diff(positions[:,1]) <= 1e-6)
 assert min(positions[:,2]) > -40 and 26 < max(knees) < 33
+def check_wrists(number, frames):
+    # Check the final local tracks, including inherited shoulder and elbow rotations.
+    for side,(_,_,_,arm,fore,hand,*_) in sides.items():
+        wrist = Rotation.from_quat(frames[:,hand])
+        label = (CLIPS[number][0], bones[hand][0])
+        assert wrist.magnitude().max() < np.deg2rad(85), label
+        world = Rotation.identity()
+        for joint_id in (root,spine,arm,fore,hand):
+            world = world * Rotation.from_quat(frames[:,joint_id])
+        palm = world.apply([-side,0,0])
+        thumb = world.apply([0,0,1])
+        if number in (1,8,13,14):  # Presses and overhand pull-up
+            assert np.all(palm[:,2] > 0) and np.all(side*thumb[:,0] < -.95), label
+        elif number == 7:
+            assert np.all(palm[:,2] < -.8) and np.all(side*thumb[:,0] < -.95), label
+        elif number == 3:
+            assert np.all(side*thumb[:,0] > .95), label
+        elif number == 4:
+            assert np.all(thumb[:,1] > .95), label
+        elif number in (5,17) or (number == 2 and side > 0):
+            assert np.all(palm[:,1] < -.7), label
+        else:
+            assert np.all(side*palm[:,0] < -.7), label
+
 doc['animations'] = []
 for number,(name,yaw,pitch,y,z,half,visible) in enumerate(CLIPS):
     if number:
@@ -460,6 +484,7 @@ for number,(name,yaw,pitch,y,z,half,visible) in enumerate(CLIPS):
         rotations[k,dots<0] *= -1
     assert np.allclose(positions[0],positions[-1]) and np.allclose(rotations[0],rotations[-1]), name
     assert np.min(np.sum(rotations[1:]*rotations[:-1],axis=2))>.85,name
+    check_wrists(number,rotations)
     clip = dict(name=name,samplers=[],channels=[],extras=dict(yaw=yaw,pitch=pitch,y=y,z=z,half=half))
     def channel(node,path,values):
         output = accessor(values,'VEC4' if path=='rotation' else 'VEC3')

@@ -39,8 +39,9 @@ def bend(a, b, pole, first, second):
     transverse = unit(pole - direction*np.dot(pole,direction))
     return a + along*direction + np.sqrt(max(0,first**2-along**2))*transverse
 
-def grip(direction, axis):
-    z = unit(np.array(axis,float))
+def grip(direction, thumb):
+    # Local +Z points toward the thumb. Reversing it flips the palm on a symmetric bar.
+    z = unit(np.array(thumb,float))
     x = unit(np.cross(-direction,z))
     return Rotation.from_matrix(np.column_stack((x,np.cross(z,x),z)))
 
@@ -134,12 +135,12 @@ def motion(i,t,bones,sides,fade,between):
             link(shin,foot,ankle-knee)
 
         shoulder = chest+rot[spine].apply([66*s,111+lift,0])
-        axis = [0,0,1]
+        thumb = [0,0,1]
         if i in (3,15):
             angle = 12+124*u
             upper = np.array([17*s,-64,6+12*u])
             lower = turn('x',-angle).apply([8*s,-74,0])
-            rot[hand] = turn('x',-angle)*turn('y',-90*s if i==3 else 0)
+            rot[hand] = turn('x',-angle)*turn('y',90*s if i==3 else 0)
         elif i==16:
             upper = np.array([32*s,59,-6])
             lower = turn('x',-103*u).apply([0,74,0])
@@ -149,23 +150,23 @@ def motion(i,t,bones,sides,fade,between):
             lower = np.array([-58*s,-27+69*u,-39])
             wrist = shoulder+unit(upper)*np.linalg.norm(bones[fore][2]-bones[arm][2])
             wrist += unit(lower)*np.linalg.norm(bones[hand][2]-bones[fore][2])
-            dumbbell[:] = [0,abs(wrist[0]),23]
-            rot[hand] = turn('x',90)*turn('z',s*90)
+            dumbbell[:] = [0,7-abs(wrist[0]),-23]
+            rot[hand] = turn('x',-90)*turn('z',-s*90)
         elif i==8:
             angle = np.deg2rad(64*u)
             upper = np.array([s*63*np.cos(angle),67*np.sin(angle),23*np.cos(angle)])
             lower = np.array([s*(8+26*u),74,1])
-            rot[hand] = grip(lower,[s,0,0])
+            rot[hand] = grip(lower,[-s,0,0])
         elif i in (1,13):
             height = -35 if i==1 else -21
             angle = np.deg2rad(height+(93-height)*u)
             upper = np.array([s*57*np.cos(angle),66*np.sin(angle),28*np.cos(angle)])
             lower = np.array([-s*6,74,0])
-            rot[hand] = grip(lower,[s,0,0])
+            rot[hand] = grip(lower,[-s,0,0])
         elif i==2 and s<0:
             upper = np.array([-28,-60+57*u,-64*u])
             lower = np.array([-4,-74,7])
-            rot[hand] = grip(lower,axis)
+            rot[hand] = grip(lower,thumb)
         elif i in (2,5,11,14) and (i!=11 or s>0):
             if i==2:
                 target,pole = np.array([26,99,81]),[1,0,-1]
@@ -176,12 +177,12 @@ def motion(i,t,bones,sides,fade,between):
                 target,pole = chest+rot[spine].apply([60,16,29]),[1,0,-.3]
             else:
                 target,pole = np.array([103*s,447,79]),[s,-1,-.55]
-                axis = [s,0,0]
+                thumb = [-s,0,0]
             upper_length = np.linalg.norm(bones[fore][2]-bones[arm][2])
             lower_length = np.linalg.norm(bones[hand][2]-bones[fore][2])
             elbow = bend(shoulder,target,pole,upper_length,lower_length)
             upper,lower = elbow-shoulder,target-elbow
-            rot[hand] = grip(lower,axis)
+            rot[hand] = grip(lower,thumb)
             if i==2:
                 rot[hand] = turn('y',-90)*turn('z',90)
             elif i==5:
@@ -196,12 +197,14 @@ def motion(i,t,bones,sides,fade,between):
             lower = np.array([s*14.,-72,9])
             if i==7:
                 upper[2],lower[2] = 22*(1-u),47*(1-u)
-                axis = [s,0,0]
+                thumb = [-s,0,0]
             if i==11:
                 upper[0] = -21+18*u
-            rot[hand] = grip(lower,axis)
+            rot[hand] = grip(lower,thumb)
         link(arm,fore,upper)
-        link(fore,hand,lower)
+        # Carry the roll through the forearm instead of twisting the mesh at the wrist.
+        rest = bones[hand][2]-bones[fore][2]
+        rot[fore] = between(rot[hand].apply(rest),lower)*rot[hand]
         rot[eye] = rot[head]*turn('y',2*breath)
         blink = 1-fade(min(abs(t-.65),abs(t-3.4)),.023,.135)
         rot[lid] = rot[head]*turn('x',127*blink)
