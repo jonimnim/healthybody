@@ -41,6 +41,26 @@ public class WeekTest {
         assertEquals(expected.getTimeInMillis(), Week.next(c, Week.CLASSIC, 1080));
     }
 
+    @Test public void fridayReminderUsesLocal0630AfterTimeZoneChange() {
+        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        now.clear();
+        now.set(2026, Calendar.DECEMBER, 18, 0, 0);
+        long midnightUtc = now.getTimeInMillis();
+        now.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));
+        assertEquals(midnightUtc + 210 * 60_000L, Week.next(now, Week.CLASSIC, 390));
+        now.setTimeZone(TimeZone.getTimeZone("Asia/Yekaterinburg"));
+        assertEquals(midnightUtc + 90 * 60_000L, Week.next(now, Week.CLASSIC, 390));
+    }
+
+    @Test public void lateFridayDeliveryAt0919SchedulesMondayMorning() {
+        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Europe/Moscow"));
+        now.clear();
+        now.set(2026, Calendar.DECEMBER, 18, 9, 19);
+        Calendar monday = (Calendar) now.clone();
+        monday.set(2026, Calendar.DECEMBER, 21, 6, 30);
+        assertEquals(monday.getTimeInMillis(), Week.next(now, Week.CLASSIC, 390));
+    }
+
     @Test public void progressGroupsByLocalMondayAndIgnoresOldRecords() {
         Progress p = new Progress(monday());
         Workout w = new Workout(0, new int[]{3});
